@@ -1,0 +1,25 @@
+name: sve-forwarding-probe
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [1, 2, 3]
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned nightly (same build as the reference machine)
+        run: rustup toolchain install nightly-2026-10-24 --profile minimal
+      - name: Run probes
+        run: |
+          export RUSTC="$(rustup which --toolchain nightly-2026-10-24 rustc)"
+          bash run.sh 1 2>&1 | tee result-${{ matrix.run }}.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: result-${{ matrix.run }}
+          path: result-${{ matrix.run }}.txt
