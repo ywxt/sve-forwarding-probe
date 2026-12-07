@@ -1,0 +1,39 @@
+name: std-retain-bench
+
+on:
+  push:
+    paths:
+      - "std-bench/**"
+      - ".github/workflows/std-bench.yml"
+  workflow_dispatch:
+
+jobs:
+  bench:
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [1, 2, 3]
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - name: Environment
+        run: |
+          uname -srm; lscpu | grep -E "Model name|^CPU\(s\)"
+          echo "sve vl bytes: $(cat /proc/sys/abi/sve_default_vector_length)"
+          df -h . | tail -1; nproc; free -g | head -2
+      - name: Build variants
+        run: bash std-bench/build.sh "$RUNNER_TEMP/w"
+      - name: Measure
+        run: python3 std-bench/measure.py "$RUNNER_TEMP/w" 3 0,1,2,3
+      - name: Collect
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/w"
+          tar czf "$GITHUB_WORKSPACE/std-bench-${{ matrix.run }}.tar.gz" shards.json */bootstrap.toml */source-sha256.log */bin.txt */cpu*-round*.log 2>/dev/null || true
+          ls -la "$GITHUB_WORKSPACE"/*.tar.gz || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: std-bench-${{ matrix.run }}
+          path: std-bench-${{ matrix.run }}.tar.gz

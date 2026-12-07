@@ -2,6 +2,11 @@ name: sve-forwarding-probe
 
 on:
   push:
+    paths:
+      - "fwd.rs"
+      - "probe.rs"
+      - "run.sh"
+      - ".github/workflows/probe.yml"
   workflow_dispatch:
 
 jobs:
