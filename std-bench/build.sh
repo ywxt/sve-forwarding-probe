@@ -41,7 +41,9 @@ variant_files() { # variant -> modify library/ in place
 for v in before after c256 c64 scalar; do
   echo "=== build $v"
   variant_files $v
-  grep -nE "MIN_SVE_SIZE_[1248]: usize|const CHUNK_SIZE" library/alloc/src/collections/retain.rs 2>/dev/null | tr '\n' ' '; echo
+  # `before` has no retain.rs yet; `|| true` keeps that from tripping pipefail.
+  { grep -nE "MIN_SVE_SIZE_[1248]: usize|const CHUNK_SIZE" library/alloc/src/collections/retain.rs 2>/dev/null | tr '\n' ' '; } || true
+  echo
   feat="+sve"; [ $v = scalar ] && feat="-sve"
   mkdir -p "$WORK/$v"
   cat > "$WORK/$v/bootstrap.toml" <<EOF
@@ -59,7 +61,7 @@ EOF
   env -u GITHUB_ACTIONS -u CI python3 x.py bench library/alloctests --stage 1 --config "$WORK/$v/bootstrap.toml" \
       --test-args __build_only_no_match__ > "$WORK/$v/build.log" 2>&1 || { tail -40 "$WORK/$v/build.log"; exit 1; }
   grep -iE "download|Building stage1 library|Compiling (core|alloc|std) " "$WORK/$v/build.log" | head -6 || true
-  grep -oE 'Running benches/lib.rs \([^)]*\)' "$WORK/$v/build.log" | sed -E 's/.*\((.*)\)/\1/' | tail -1 > "$WORK/$v/bin.txt"
+  { grep -oE 'Running benches/lib.rs \([^)]*\)' "$WORK/$v/build.log" | sed -E 's/.*\((.*)\)/\1/' | tail -1 > "$WORK/$v/bin.txt"; } || true
   echo "bin: $(cat "$WORK/$v/bin.txt")"
   # Sanity check: SVE variants must contain the compact kernel, the scalar one must not.
   echo "compact instructions in bench binary: $(objdump -d --no-show-raw-insn "$(cat "$WORK/$v/bin.txt")" | grep -cE '\scompact\s' || true)"
